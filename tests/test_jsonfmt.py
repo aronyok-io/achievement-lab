@@ -19,10 +19,24 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(result.stdout, '{\n  "a": "test",\n  "z": 1\n}\n')
 
     def test_rejects_invalid_input_without_partial_output(self):
-        for source in ("[", "NaN", "1e999"):
+        for source in ("[", "NaN", "Infinity", "01"):
             with self.subTest(source=source):
                 result = self.run_command(input=source)
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, "")
                 self.assertIn("jsonfmt:", result.stderr)
 
+
+    def test_preserves_number_tokens_in_nested_output(self):
+        result = self.run_command("--sort-keys", input='{"z":[1e999,-0,1.2300],"a":0.1234567890123456789}')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout,
+            '{\n  "a": 0.1234567890123456789,\n  "z": [\n    1e999,\n    -0,\n    1.2300\n  ]\n}\n',
+        )
+
+    def test_preserves_large_top_level_integer(self):
+        number = "9" * 5000
+        result = self.run_command(input=number)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, number + "\n")
